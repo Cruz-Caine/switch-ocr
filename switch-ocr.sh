@@ -188,7 +188,11 @@ fetch_screenshots() {
 
 perform_ocr() {
     local screenshot="$1"
-    local output_file="$TEMP_DIR/ocr_result.txt"
+    local timestamp=$(date +%s%N)
+    local output_file="$TEMP_DIR/ocr_result_${timestamp}.txt"
+    
+    # Clean up any old OCR files first
+    rm -f "$TEMP_DIR"/ocr_result*.txt 2>/dev/null
     
     gum spin --title "Performing OCR..." -- tesseract "$screenshot" "${output_file%.*}" -l "$OCR_LANGUAGE" --psm 6
     
@@ -285,6 +289,8 @@ show_tui() {
 }
 
 cleanup() {
+    # Clean up all temporary files
+    rm -f "$TEMP_DIR"/ocr_result*.txt 2>/dev/null
     rm -rf "$TEMP_DIR"
 }
 

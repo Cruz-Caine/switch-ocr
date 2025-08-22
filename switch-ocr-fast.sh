@@ -221,8 +221,12 @@ fetch_screenshots() {
 
 download_screenshot() {
     local remote_path="$1"
-    local local_file="$TEMP_DIR/selected_screenshot.jpg"
+    local timestamp=$(date +%s%N)
+    local local_file="$TEMP_DIR/selected_screenshot_${timestamp}.jpg"
     local ftp_url="ftp://cruz:password@${SWITCH_IP}:5000"
+    
+    # Clean up any old downloaded files first
+    rm -f "$TEMP_DIR"/selected_screenshot*.jpg 2>/dev/null
     
     gum spin --title "Downloading screenshot..." -- lftp -c "
         open $ftp_url
@@ -241,7 +245,11 @@ download_screenshot() {
 
 perform_ocr() {
     local screenshot="$1"
-    local output_file="$TEMP_DIR/ocr_result.txt"
+    local timestamp=$(date +%s%N)
+    local output_file="$TEMP_DIR/ocr_result_${timestamp}.txt"
+    
+    # Clean up any old OCR files first
+    rm -f "$TEMP_DIR"/ocr_result*.txt 2>/dev/null
     
     gum spin --title "Performing OCR..." -- tesseract "$screenshot" "${output_file%.*}" -l "$OCR_LANGUAGE" --psm 6
     
@@ -334,6 +342,9 @@ show_tui() {
 }
 
 cleanup() {
+    # Clean up all temporary files
+    rm -f "$TEMP_DIR"/selected_screenshot*.jpg 2>/dev/null
+    rm -f "$TEMP_DIR"/ocr_result*.txt 2>/dev/null
     rm -rf "$TEMP_DIR"
 }
 

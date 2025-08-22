@@ -1,11 +1,11 @@
 #!/bin/bash
 
-SCRIPT_NAME="Switch OCR Interactive"
+SCRIPT_NAME="Switch OCR Fast Crop"
 VERSION="1.0.0"
 DEFAULT_COUNT=10
 DEFAULT_LANGUAGE="spa"
 SWITCH_IP=""
-TEMP_DIR="/tmp/switch-ocr-interactive"
+TEMP_DIR="/tmp/switch-ocr-fast-crop"
 SCREENSHOT_COUNT=$DEFAULT_COUNT
 OCR_LANGUAGE=$DEFAULT_LANGUAGE
 
@@ -13,7 +13,7 @@ usage() {
     cat << EOF
 $SCRIPT_NAME v$VERSION
 
-Fast TUI tool with interactive flameshot cropping for Nintendo Switch screenshots
+A fast TUI tool for OCR'ing Nintendo Switch screenshots with crop functionality via FTP
 
 Usage: $0 [OPTIONS]
 
@@ -24,17 +24,16 @@ Options:
     -h, --help              Show this help message
     -v, --version           Show version information
 
-Interactive Workflow:
-    1. Select screenshot from TUI menu
-    2. Flameshot opens - draw rectangle around text area  
-    3. OCR is performed on selected area
-    4. Text copied to clipboard
-
 Speed Optimizations:
     ⚡ Remote file listing (no bulk downloads)
     ⚡ IP caching for instant reconnection
-    ⚡ On-demand screenshot download
-    ⚡ Interactive area selection with flameshot
+    ⚡ On-demand screenshot download only when selected
+    ⚡ Fast network scanning with reduced timeouts
+
+Crop Features:
+    ✂️  Interactive crop selection with flameshot
+    ✂️  OCR on selected region for better accuracy
+    ✂️  Option to skip crop and use full image
 
 Supported Languages:
     eng - English
@@ -42,9 +41,9 @@ Supported Languages:
     spa - Spanish
 
 Examples:
-    $0                      # Interactive crop, Spanish OCR
-    $0 -l eng               # Interactive crop, English OCR
-    $0 -c 5 -l jpn          # Show 5 screenshots, Japanese OCR
+    $0                      # Use defaults (10 screenshots, Spanish OCR)
+    $0 -c 5 -l eng          # Show 5 screenshots, use English OCR
+    $0 --ip 192.168.1.100   # Use specific Switch IP
 EOF
 }
 
@@ -96,6 +95,11 @@ check_dependencies() {
     command -v lftp >/dev/null 2>&1 || missing_deps+=("lftp")
     command -v flameshot >/dev/null 2>&1 || missing_deps+=("flameshot")
     
+    # Check for image viewer (needed for crop functionality)
+    if ! command -v feh >/dev/null 2>&1 && ! command -v eog >/dev/null 2>&1 && ! command -v xviewer >/dev/null 2>&1; then
+        missing_deps+=("feh, eog, or xviewer (image viewer)")
+    fi
+    
     # Check clipboard tool based on platform
     if command -v termux-clipboard-set >/dev/null 2>&1; then
         CLIPBOARD_CMD="termux-clipboard-set"
@@ -111,9 +115,7 @@ check_dependencies() {
         echo "Error: Missing required dependencies:"
         printf '  %s\n' "${missing_deps[@]}"
         echo ""
-        echo "Please install the missing dependencies:"
-        echo "  flameshot - for interactive area selection"
-        echo "  See README.md for full installation instructions."
+        echo "Please install the missing dependencies. See README.md for installation instructions."
         exit 1
     fi
 }
@@ -200,7 +202,7 @@ fetch_screenshots() {
                 timestamp=$(echo "$line" | cut -d' ' -f1)
                 remote_path=$(echo "$line" | cut -d' ' -f2-)
                 # Clean up the path (remove ./ prefix)
-                clean_path=${remote_path#"./"}
+                clean_path=$(echo "$remote_path" | sed 's|^./||')
                 filename=$(basename "$clean_path")
                 
                 # Format timestamp for display
@@ -230,8 +232,12 @@ fetch_screenshots() {
 
 download_screenshot() {
     local remote_path="$1"
-    local local_file="$TEMP_DIR/selected_screenshot.jpg"
+    local timestamp=$(date +%s%N)
+    local local_file="$TEMP_DIR/selected_screenshot_${timestamp}.jpg"
     local ftp_url="ftp://cruz:password@${SWITCH_IP}:5000"
+    
+    # Clean up any old downloaded files first
+    rm -f "$TEMP_DIR"/selected_screenshot*.jpg 2>/dev/null
     
     gum spin --title "Downloading screenshot..." -- lftp -c "
         open $ftp_url
@@ -248,35 +254,84 @@ download_screenshot() {
     return 1
 }
 
-interactive_crop() {
-    local input_image="$1"
-    local cropped_image="$TEMP_DIR/cropped_screenshot.jpg"
+crop_screenshot() {
+    local input_file="$1"
+    local timestamp=$(date +%s%N)
+    local cropped_file="$TEMP_DIR/cropped_screenshot_${timestamp}.png"
     
-    gum style --foreground 75 "🔥 Draw rectangle around text area to OCR..."
+    # Clean up any old crop files first
+    rm -f "$TEMP_DIR"/cropped_screenshot*.png 2>/dev/null
     
-    # Use flameshot to interactively select and crop area
-    flameshot gui --raw "$input_image" --path "$TEMP_DIR" --filename "cropped_screenshot" 2>/dev/null
+    # Ask user if they want to crop (output goes to stderr so it doesn't interfere with return value)
+    echo "" >&2
+    gum style --foreground 75 "Do you want to crop the screenshot before OCR?" >&2
+    local crop_choice
+    crop_choice=$(gum choose "Yes, crop with flameshot" "No, use full image")
     
-    # Check if cropped image was created
-    if [[ -f "$cropped_image" ]]; then
-        echo "$cropped_image"
-        return 0
-    else
-        gum style --foreground 196 "⚠ No area selected, using full image"
-        echo "$input_image"
-        return 0
-    fi
+    case "$crop_choice" in
+        "Yes, crop with flameshot")
+            gum style --foreground 75 "Opening image viewer and flameshot..." >&2
+            gum style --foreground 246 "1. The image will open in a viewer" >&2
+            gum style --foreground 246 "2. Use flameshot to select the region you want to OCR" >&2
+            gum style --foreground 246 "3. Click the save button or press Ctrl+S to save the selection" >&2
+            gum style --foreground 246 "4. Press ESC to cancel if you don't want to crop" >&2
+            echo "" >&2
+            gum style --foreground 75 "Press Enter when ready to start..." >&2
+            read -r
+            
+            # Open the image in background viewer
+            if command -v feh >/dev/null 2>&1; then
+                feh "$input_file" &
+                local viewer_pid=$!
+            elif command -v eog >/dev/null 2>&1; then
+                eog "$input_file" &
+                local viewer_pid=$!
+            elif command -v xviewer >/dev/null 2>&1; then
+                xviewer "$input_file" &
+                local viewer_pid=$!
+            else
+                gum style --foreground 196 "No image viewer found (feh, eog, or xviewer needed)" >&2
+                echo "$input_file"
+                return 0
+            fi
+            
+            sleep 1  # Give viewer time to open
+            
+            # Use flameshot to crop from screen
+            if flameshot gui --path "$cropped_file" 2>/dev/null; then
+                # Kill the image viewer
+                kill $viewer_pid 2>/dev/null || true
+                
+                if [[ -f "$cropped_file" ]]; then
+                    gum style --foreground 82 "✓ Crop saved successfully" >&2
+                    echo "$cropped_file"
+                    return 0
+                fi
+            fi
+            
+            # Kill the image viewer if still running
+            kill $viewer_pid 2>/dev/null || true
+            
+            gum style --foreground 196 "Crop cancelled or failed, using full image" >&2
+            echo "$input_file"
+            return 0
+            ;;
+        *)
+            echo "$input_file"
+            return 0
+            ;;
+    esac
 }
 
 perform_ocr() {
     local screenshot="$1"
-    local output_file="$TEMP_DIR/ocr_result.txt"
+    local timestamp=$(date +%s%N)
+    local output_file="$TEMP_DIR/ocr_result_${timestamp}.txt"
     
-    # Apply interactive cropping with flameshot
-    local image_to_ocr
-    image_to_ocr=$(interactive_crop "$screenshot")
+    # Clean up any old OCR files first
+    rm -f "$TEMP_DIR"/ocr_result*.txt 2>/dev/null
     
-    gum spin --title "Performing OCR..." -- tesseract "$image_to_ocr" "${output_file%.*}" -l "$OCR_LANGUAGE" --psm 6
+    gum spin --title "Performing OCR..." -- tesseract "$screenshot" "${output_file%.*}" -l "$OCR_LANGUAGE" --psm 6
     
     if [[ -f "$output_file" ]]; then
         local text
@@ -284,12 +339,10 @@ perform_ocr() {
         if [[ -n "$text" ]]; then
             echo "$text" | $CLIPBOARD_CMD
             gum style --foreground 82 "✓ Text copied to clipboard!"
-            gum style --foreground 75 "🖱️ Cropped with flameshot"
             echo ""
             gum style --border normal --padding "1 2" --margin "1 0" "$text"
         else
-            gum style --foreground 196 "✗ No text detected in selected area"
-            gum style --foreground 75 "💡 Try selecting a different region with more text"
+            gum style --foreground 196 "✗ No text detected in image"
         fi
         rm -f "$output_file"
     else
@@ -302,7 +355,7 @@ show_tui() {
         clear
         gum style --foreground 86 --bold "$SCRIPT_NAME v$VERSION"
         echo ""
-        gum style --foreground 75 "Switch IP: $SWITCH_IP | Language: $OCR_LANGUAGE | Interactive: flameshot"
+        gum style --foreground 75 "Switch IP: $SWITCH_IP | Language: $OCR_LANGUAGE | Count: $SCREENSHOT_COUNT"
         echo ""
         
         if [[ ! -f "$TEMP_DIR/recent_screenshots.txt" ]] || [[ ! -s "$TEMP_DIR/recent_screenshots.txt" ]]; then
@@ -322,7 +375,7 @@ show_tui() {
             
             screenshots+=("🔄 Refresh" "❌ Quit")
             
-            gum style --foreground 75 "Select a screenshot to interactively crop and OCR:"
+            gum style --foreground 75 "Select a screenshot to OCR:"
             choice=$(printf '%s\n' "${screenshots[@]}" | gum choose --height 15)
         fi
         
@@ -352,7 +405,16 @@ show_tui() {
                     downloaded_file=$(download_screenshot "$selected_remote_path")
                     
                     if [[ -n "$downloaded_file" ]] && [[ -f "$downloaded_file" ]]; then
-                        perform_ocr "$downloaded_file"
+                        # Crop workflow
+                        local final_file
+                        final_file=$(crop_screenshot "$downloaded_file")
+                        
+                        if [[ -n "$final_file" ]] && [[ -f "$final_file" ]]; then
+                            perform_ocr "$final_file"
+                        else
+                            gum style --foreground 196 "✗ Failed to process screenshot"
+                        fi
+                        
                         echo ""
                         gum style --foreground 75 "Press Enter to continue..."
                         read -r
@@ -369,6 +431,10 @@ show_tui() {
 }
 
 cleanup() {
+    # Clean up all temporary files
+    rm -f "$TEMP_DIR"/selected_screenshot*.jpg 2>/dev/null
+    rm -f "$TEMP_DIR"/cropped_screenshot*.png 2>/dev/null
+    rm -f "$TEMP_DIR"/ocr_result*.txt 2>/dev/null
     rm -rf "$TEMP_DIR"
 }
 
@@ -393,13 +459,12 @@ main() {
     
     # Quick connection test
     if ! timeout 2 bash -c "echo > /dev/tcp/$SWITCH_IP/5000" 2>/dev/null; then
-        gum style --foreground 196 "✗ Cannot Switch at $SWITCH_IP:5000"
+        gum style --foreground 196 "✗ Cannot connect to Switch at $SWITCH_IP:5000"
         gum style --foreground 75 "Make sure the FTP server is running on your Switch"
         exit 1
     fi
     
     gum style --foreground 82 "✓ Connected to Switch FTP server"
-    gum style --foreground 75 "🔥 Flameshot ready for interactive cropping"
     
     fetch_screenshots
     show_tui
