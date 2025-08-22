@@ -1,200 +1,266 @@
-# Switch OCR
+# Switch OCR Scripts
 
-A terminal-based tool for OCR'ing Nintendo Switch screenshots via FTP. Perfect for language learning - capture text from games and instantly copy it to your clipboard for translation or study.
-
-![Language Learning](https://img.shields.io/badge/Language-Learning-brightgreen)
-![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20WSL%20%7C%20Termux-blue)
+A collection of TUI tools for performing OCR on Nintendo Switch screenshots via FTP. Features multiple script variants optimized for different use cases - from basic OCR to advanced preprocessing and quick workflows.
 
 ## Features
 
-- 🎮 **Auto-detect Nintendo Switch** via FTP server scanning
-- 📱 **TUI Interface** with `gum` for easy screenshot selection
-- 🔤 **Multi-language OCR** support (English, Japanese, Spanish)
-- 📋 **Clipboard Integration** - instantly copy extracted text
-- 🖼️ **Recent Screenshots** - view and select from newest captures
-- 🌐 **Cross-platform** - works on Arch, Debian, Ubuntu, WSL, and Termux
+- 🔍 **Multiple OCR Languages**: English, Japanese, Spanish
+- ⚡ **Speed Optimized**: Remote file listing, IP caching, on-demand downloads
+- ✂️ **Crop Support**: Interactive region selection with flameshot
+- 🔧 **Image Preprocessing**: Advanced enhancement for better OCR accuracy
+- 📋 **Clipboard Integration**: Automatic copying of OCR results
+- 🎯 **TUI Interface**: Beautiful terminal interface with gum
 
-## Prerequisites
+## Available Scripts
 
-### Nintendo Switch Setup
+### 1. `switch-ocr.sh` - Basic OCR
+The original script with full screenshot downloads for reliable operation.
 
-1. Install a homebrew FTP server on your Switch (like `ftpd` or `sys-ftpd`)
-2. Configure FTP server with credentials (username: `cruz`, password: `password`)
-3. Ensure your Switch and computer are on the same network
-4. Start the FTP server on your Switch (runs on port 5000)
+**Features:**
+- Downloads screenshots locally for processing
+- Basic OCR functionality with language selection
+- Reliable but slower due to bulk downloads
 
-**Screenshot Location:** The tool automatically fetches screenshots from the emuMMC Album directory:
-`emuMMC/RAW1/Nintendo/Album/YYYY/MM/DD/screenshot-files.jpg`
+**Usage:**
+```bash
+./switch-ocr.sh                    # Default settings
+./switch-ocr.sh -c 5 -l eng        # Show 5 screenshots, English OCR
+```
 
-### System Requirements
+### 2. `switch-ocr-fast.sh` - Speed Optimized
+Enhanced with performance optimizations for faster operation.
 
-The script automatically detects your platform and uses appropriate tools:
+**Features:**
+- Remote file listing (no bulk downloads)
+- IP caching for instant reconnection
+- On-demand screenshot download only when selected
+- Fast network scanning with reduced timeouts
 
-- **Linux/WSL**: Uses `xclip` or `wl-copy` for clipboard
-- **Termux (Android)**: Uses `termux-clipboard-set` for clipboard
+**Usage:**
+```bash
+./switch-ocr-fast.sh                # Default settings
+./switch-ocr-fast.sh -c 10 -l spa  # Show 10 screenshots, Spanish OCR
+```
+
+### 3. `switch-ocr-fast-crop.sh` - Fast + Crop
+Combines speed optimizations with flameshot crop functionality.
+
+**Features:**
+- All speed optimizations from fast script
+- Interactive crop selection with flameshot
+- OCR on selected region for better accuracy
+- Option to skip crop and use full image
+
+**Usage:**
+```bash
+./switch-ocr-fast-crop.sh           # Default settings with crop option
+```
+
+### 4. `switch-ocr-enhanced.sh` - Advanced Features
+The most feature-rich script with preprocessing and all capabilities.
+
+**Features:**
+- Advanced ImageMagick preprocessing (clean, contrast, none)
+- Command-line preprocessing selection
+- All crop and speed features included
+- "Refresh and OCR Most Recent" quick option
+
+**Usage:**
+```bash
+./switch-ocr-enhanced.sh            # Default with contrast preprocessing
+./switch-ocr-enhanced.sh -p clean   # Use clean preprocessing
+./switch-ocr-enhanced.sh -p none    # Disable preprocessing
+```
+
+**Preprocessing Options:**
+- **clean**: Basic enhancement with grayscale and sharpening
+- **contrast**: High contrast with sigmoidal adjustment (default)
+- **none**: Disable preprocessing
+
+### 5. `switch-ocr-quick.sh` - Rapid Workflow
+Streamlined script for quick successive OCR operations.
+
+**Features:**
+- Automatically gets latest screenshot
+- Assumes crop is wanted (no prompts)
+- Uses contrast preprocessing by default
+- Copies to clipboard and shows in terminal
+- Ask to repeat for quick successive operations
+
+**Usage:**
+```bash
+./switch-ocr-quick.sh               # Quick OCR workflow
+./switch-ocr-quick.sh -l eng        # Quick OCR with English
+```
 
 ## Installation
 
-### Arch Linux
+### Dependencies
 
+**Core Requirements:**
 ```bash
-# Install dependencies
-sudo pacman -S gum tesseract tesseract-data-eng tesseract-data-jpn tesseract-data-spa lftp xclip
+# Arch Linux
+sudo pacman -S gum tesseract tesseract-data-eng tesseract-data-spa lftp flameshot imagemagick feh xclip
 
-# For Wayland users, also install:
-sudo pacman -S wl-clipboard
+# Ubuntu/Debian
+sudo apt install gum tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa lftp flameshot imagemagick feh xclip
+
+# macOS
+brew install gum tesseract lftp flameshot imagemagick feh
 ```
 
-### Debian/Ubuntu/WSL
+**Individual Tools:**
+- `gum` - TUI components and styling
+- `tesseract` - OCR engine with language data
+- `lftp` - FTP client for Switch communication
+- `flameshot` - Screenshot and crop tool (enhanced/crop scripts)
+- `imagemagick` - Image preprocessing (enhanced script)
+- `feh`/`eog`/`xviewer` - Image viewer (crop scripts)
+- `xclip`/`wl-copy` - Clipboard management
 
+### Setup
+
+1. **Clone or download the scripts**
+2. **Make executable:**
+   ```bash
+   chmod +x switch-ocr*.sh
+   ```
+3. **Install dependencies** (see above)
+4. **Set up Nintendo Switch FTP server** (ftpd homebrew app)
+
+## Usage Guide
+
+### Common Options
+
+All scripts support these common options:
+
+- `-c, --count NUMBER` - Number of recent screenshots to show (default: 10)
+- `-l, --language LANG` - OCR language: eng, jpn, spa (default: spa)
+- `-i, --ip ADDRESS` - Switch IP address (auto-detected if not provided)
+- `-h, --help` - Show help message
+- `-v, --version` - Show version information
+
+### Enhanced Script Options
+
+The enhanced script (`switch-ocr-enhanced.sh`) includes additional options:
+
+- `-p, --preprocess METHOD` - Preprocessing method: clean, contrast, none (default: contrast)
+
+### Workflow Examples
+
+**Basic OCR:**
 ```bash
-# Update package list
-sudo apt update
-
-# Install dependencies
-sudo apt install gum tesseract-ocr tesseract-ocr-eng tesseract-ocr-jpn tesseract-ocr-spa lftp xclip
-
-# If gum is not available via apt, install from GitHub releases:
-curl -fsSL https://github.com/charmbracelet/gum/releases/latest/download/gum_*_linux_amd64.deb -o gum.deb
-sudo dpkg -i gum.deb
-rm gum.deb
-
-# For Wayland users in WSL/Linux:
-sudo apt install wl-clipboard
+./switch-ocr.sh -l eng              # English OCR, show 10 recent screenshots
 ```
 
-### Termux (Android)
-
+**Quick crop workflow:**
 ```bash
-# Update packages
-pkg update
-
-# Install dependencies
-pkg install gum tesseract tesseract-dev lftp termux-api
-
-# Install language packs
-pkg install tesseract-eng tesseract-jpn tesseract-spa
+./switch-ocr-fast-crop.sh           # Fast script with crop capability
 ```
 
-### Manual Installation of Tesseract Language Data
-
-If language packs aren't available through your package manager:
-
+**Advanced preprocessing:**
 ```bash
-# Create tessdata directory
-sudo mkdir -p /usr/share/tesseract-ocr/4.00/tessdata
-
-# Download language files
-cd /tmp
-wget https://github.com/tesseract-ocr/tessdata/raw/main/eng.traineddata
-wget https://github.com/tesseract-ocr/tessdata/raw/main/jpn.traineddata  
-wget https://github.com/tesseract-ocr/tessdata/raw/main/spa.traineddata
-
-# Install language files
-sudo mv *.traineddata /usr/share/tesseract-ocr/4.00/tessdata/
+./switch-ocr-enhanced.sh -p contrast -l eng  # Contrast enhancement + English
 ```
 
-## Usage
-
-### Basic Usage
-
+**Rapid successive OCR:**
 ```bash
-# Run with defaults (10 screenshots, Spanish OCR)
-./switch-ocr.sh
-
-# Specify number of screenshots and language
-./switch-ocr.sh -c 5 -l eng
-
-# Use specific Switch IP address
-./switch-ocr.sh --ip 192.168.1.100
+./switch-ocr-quick.sh               # Get latest → crop → OCR → repeat
 ```
 
-### Command Line Options
+## Performance Comparison
 
-```
-Options:
-    -c, --count NUMBER      Number of recent screenshots to show (default: 10)
-    -l, --language LANG     OCR language: eng, jpn, spa (default: spa)
-    -i, --ip ADDRESS        Switch IP address (auto-detected if not provided)
-    -h, --help              Show help message
-    -v, --version           Show version information
-```
-
-### Language Codes
-
-- `eng` - English
-- `jpn` - Japanese  
-- `spa` - Spanish (default)
-
-## How It Works
-
-1. **Discovery**: Automatically scans your network to find your Switch's FTP server (port 5000)
-2. **Fetch**: Downloads the most recent screenshots from `emuMMC/RAW1/Nintendo/Album/` using recursive directory traversal
-3. **Select**: Use the TUI interface to browse and select screenshots sorted by modification time
-4. **OCR**: Performs text recognition using Tesseract OCR with language-specific models
-5. **Copy**: Automatically copies extracted text to your clipboard for easy pasting
-
-## Language Learning Workflow
-
-1. Take screenshots of text in games using Switch's screenshot button
-2. Run `switch-ocr.sh` on your computer
-3. Select the screenshot containing text you want to study
-4. Text is automatically copied to clipboard
-5. Paste into translation apps, Anki, or study materials
-
-## Troubleshooting
-
-### Switch Not Detected
-
-- Ensure FTP server is running on your Switch
-- Check that both devices are on the same network
-- Try specifying the IP manually with `-i` option
-- Verify FTP server is running on port 5000
-
-### OCR Not Working
-
-- Ensure screenshots contain clear, readable text
-- Try different OCR languages with `-l` option
-- Check that tesseract language data is installed
-- Screenshots with complex backgrounds may need preprocessing
-
-### Dependencies Missing
-
-```bash
-# Check if dependencies are installed
-which gum tesseract lftp xclip
-
-# For Termux users, check:
-which termux-clipboard-set
-```
-
-### Permission Issues
-
-```bash
-# Make script executable
-chmod +x switch-ocr.sh
-
-# If having clipboard issues on Linux:
-echo "test" | xclip -selection clipboard
-```
+| Script | Speed | Features | Use Case |
+|--------|-------|----------|----------|
+| `switch-ocr.sh` | ⭐⭐ | Basic | Reliable, simple OCR |
+| `switch-ocr-fast.sh` | ⭐⭐⭐⭐ | Speed optimized | Fast OCR without crop |
+| `switch-ocr-fast-crop.sh` | ⭐⭐⭐⭐ | Speed + crop | Fast OCR with region selection |
+| `switch-ocr-enhanced.sh` | ⭐⭐⭐ | All features | Advanced OCR with preprocessing |
+| `switch-ocr-quick.sh` | ⭐⭐⭐⭐⭐ | Rapid workflow | Quick successive operations |
 
 ## Technical Details
 
-- **FTP Client**: Uses `lftp` with mirror command for recursive directory synchronization
-- **Screenshot Path**: `emuMMC/RAW1/Nintendo/Album/YYYY/MM/DD/*.jpg` (Nintendo's date-based organization)
-- **OCR Engine**: Tesseract OCR with support for multiple languages
-- **UI Framework**: Gum for beautiful terminal interfaces
-- **Clipboard**: Cross-platform clipboard support (xclip/wl-copy/termux-api)
-- **Network Discovery**: TCP port scanning on port 5000 to find Switch FTP servers
+### Speed Optimizations
+
+1. **Remote File Listing**: Scripts use `lftp find` to list files remotely instead of downloading everything
+2. **IP Caching**: Detected Switch IP is cached in `~/.switch-ocr-ip` for instant reconnection
+3. **On-Demand Downloads**: Screenshots are only downloaded when selected
+4. **Fast Network Scanning**: Reduced timeouts and prioritized IP ranges
+5. **Unique File Naming**: Timestamp-based naming prevents conflicts and stale data reuse
+
+### Image Preprocessing
+
+The enhanced script offers three preprocessing methods:
+
+1. **Clean**: `magick image -colorspace Gray -normalize -sharpen 0x1`
+2. **Contrast**: `magick image -colorspace Gray -normalize -sigmoidal-contrast 10,50% -sharpen 0x1`
+3. **None**: No preprocessing applied
+
+### Crop Functionality
+
+Crop-enabled scripts use this workflow:
+1. Open downloaded screenshot in image viewer (feh/eog/xviewer)
+2. Launch flameshot for region selection
+3. Save cropped region or cancel to use full image
+4. Proceed with OCR on selected area
+
+## Troubleshooting
+
+### Common Issues
+
+**"No screenshots found"**
+- Ensure Switch FTP server is running (ftpd homebrew)
+- Check network connectivity
+- Verify Switch IP detection
+
+**"OCR failed"**
+- Check if tesseract language data is installed
+- Try different preprocessing methods (enhanced script)
+- Ensure image contains readable text
+
+**"Cannot connect to Switch"**
+- Verify FTP server is running on Switch
+- Check firewall settings
+- Try manual IP specification with `-i` option
+
+**Crop functionality not working**
+- Install required image viewer (feh/eog/xviewer)
+- Ensure flameshot is properly installed
+- Check display/X11 environment
+
+### Performance Issues
+
+**Slow screenshot listing**
+- Use fast variants (`-fast.sh` scripts)
+- Check network latency to Switch
+- Clear IP cache: `rm ~/.switch-ocr-ip`
+
+**Poor OCR accuracy**
+- Try different preprocessing methods (enhanced script)
+- Use crop functionality for better region selection
+- Verify correct language selection
+
+## File Structure
+
+```
+switch-ocr/
+├── switch-ocr.sh              # Basic OCR script
+├── switch-ocr-fast.sh         # Speed optimized version
+├── switch-ocr-fast-crop.sh    # Fast + crop functionality
+├── switch-ocr-enhanced.sh     # Advanced with preprocessing
+├── switch-ocr-quick.sh        # Rapid workflow script
+└── README.md                  # This documentation
+```
 
 ## Contributing
 
-Feel free to submit issues, feature requests, or pull requests. This tool is designed specifically for language learning workflows.
+When modifying scripts:
+1. Follow existing naming conventions
+2. Use unique timestamp-based filenames for temporary files
+3. Implement proper cleanup in trap handlers
+4. Test with different Switch configurations
+5. Update this README for new features
 
 ## License
 
-MIT License - feel free to modify and distribute.
-
----
-
-**Perfect for language learners studying Japanese, Spanish, or English through gaming! 🎮📚**
+These scripts are provided as-is for educational and personal use.

@@ -8,7 +8,7 @@ SWITCH_IP=""
 TEMP_DIR="/tmp/switch-ocr-enhanced"
 SCREENSHOT_COUNT=$DEFAULT_COUNT
 OCR_LANGUAGE=$DEFAULT_LANGUAGE
-PREPROCESSING_ENABLED=true
+PREPROCESSING_METHOD="contrast"
 
 usage() {
     cat << EOF
@@ -22,7 +22,7 @@ Options:
     -c, --count NUMBER      Number of recent screenshots to show (default: $DEFAULT_COUNT)
     -l, --language LANG     OCR language: eng, jpn, spa (default: $DEFAULT_LANGUAGE)
     -i, --ip ADDRESS        Switch IP address (auto-detected if not provided)
-    --no-preprocess         Disable image preprocessing (use original image)
+    -p, --preprocess METHOD Preprocessing method: clean, contrast, none (default: contrast)
     -h, --help              Show this help message
     -v, --version           Show version information
 
@@ -38,12 +38,9 @@ Crop Features:
     ✂️  Option to skip crop and use full image
 
 Preprocessing Features:
-    🔧 Automatic image enhancement for better OCR
-    🔧 Grayscale conversion
-    🔧 Noise reduction and sharpening
-    🔧 Contrast and brightness optimization
-    🔧 Thresholding for clean text extraction
-    🔧 Multiple preprocessing methods to choose from
+    🔧 Clean: Basic enhancement with grayscale and sharpening
+    🔧 Contrast: High contrast with sigmoidal adjustment (default)
+    🔧 Automatic image optimization for better OCR
 
 Supported Languages:
     eng - English
@@ -51,9 +48,10 @@ Supported Languages:
     spa - Spanish
 
 Examples:
-    $0                          # Use defaults with preprocessing
-    $0 --no-preprocess          # Disable preprocessing
-    $0 -c 5 -l eng              # Show 5 screenshots, use English OCR
+    $0                          # Use defaults (contrast preprocessing)
+    $0 -p clean                 # Use clean preprocessing
+    $0 -p none                  # Disable preprocessing
+    $0 -c 5 -l eng -p clean     # Show 5 screenshots, English OCR, clean preprocessing
     $0 --ip 192.168.1.100       # Use specific Switch IP
 EOF
 }
@@ -81,9 +79,13 @@ parse_args() {
                 SWITCH_IP="$2"
                 shift 2
                 ;;
-            --no-preprocess)
-                PREPROCESSING_ENABLED=false
-                shift
+            -p|--preprocess)
+                PREPROCESSING_METHOD="$2"
+                if [[ ! "$PREPROCESSING_METHOD" =~ ^(clean|contrast|none)$ ]]; then
+                    echo "Error: Preprocessing method must be one of: clean, contrast, none"
+                    exit 1
+                fi
+                shift 2
                 ;;
             -h|--help)
                 usage
@@ -355,25 +357,8 @@ preprocess_image() {
                 -sharpen 0x1 \
                 "$output_file" 2>/dev/null
             ;;
-        "threshold")
-            # Aggressive thresholding for high contrast text
-            magick "$input_file" \
-                -colorspace Gray \
-                -normalize \
-                -threshold 50% \
-                "$output_file" 2>/dev/null
-            ;;
-        "denoise")
-            # Noise reduction with mild enhancement
-            magick "$input_file" \
-                -colorspace Gray \
-                -despeckle \
-                -enhance \
-                -normalize \
-                "$output_file" 2>/dev/null
-            ;;
         "contrast")
-            # High contrast with adaptive thresholding simulation
+            # High contrast with sigmoidal adjustment for better text recognition
             magick "$input_file" \
                 -colorspace Gray \
                 -normalize \
@@ -381,17 +366,8 @@ preprocess_image() {
                 -sharpen 0x1 \
                 "$output_file" 2>/dev/null
             ;;
-        "adaptive")
-            # Adaptive processing for varied text conditions
-            magick "$input_file" \
-                -colorspace Gray \
-                -normalize \
-                -lat 15x15-5% \
-                -median 1 \
-                "$output_file" 2>/dev/null
-            ;;
         *)
-            # Default: simple grayscale conversion
+            # Fallback: simple grayscale conversion
             magick "$input_file" \
                 -colorspace Gray \
                 "$output_file" 2>/dev/null
@@ -408,56 +384,23 @@ preprocess_image() {
     fi
 }
 
-choose_preprocessing_method() {
-    if [[ "$PREPROCESSING_ENABLED" == "false" ]]; then
-        echo "none"
-        return 0
-    fi
-    
-    echo "" >&2
-    gum style --foreground 75 "Choose preprocessing method for better OCR:" >&2
-    gum style --foreground 246 "• Clean: Basic enhancement (recommended)" >&2
-    gum style --foreground 246 "• Threshold: High contrast black/white" >&2
-    gum style --foreground 246 "• Denoise: Noise reduction with enhancement" >&2
-    gum style --foreground 246 "• Contrast: High contrast with sharpening" >&2
-    gum style --foreground 246 "• Adaptive: Advanced adaptive processing" >&2
-    gum style --foreground 246 "• None: Use original image" >&2
-    echo "" >&2
-    
-    local method
-    method=$(gum choose "Clean (recommended)" "Threshold" "Denoise" "Contrast" "Adaptive" "None")
-    
-    case "$method" in
-        "Clean (recommended)") echo "clean" ;;
-        "Threshold") echo "threshold" ;;
-        "Denoise") echo "denoise" ;;
-        "Contrast") echo "contrast" ;;
-        "Adaptive") echo "adaptive" ;;
-        *) echo "none" ;;
-    esac
-}
 
 perform_ocr() {
     local input_image="$1"
     local final_image="$input_image"
     local output_file="$TEMP_DIR/ocr_result.txt"
     
-    # Apply preprocessing if enabled
-    if [[ "$PREPROCESSING_ENABLED" == "true" ]]; then
-        local preprocess_method
-        preprocess_method=$(choose_preprocessing_method)
+    # Apply preprocessing based on command line option
+    if [[ "$PREPROCESSING_METHOD" != "none" ]]; then
+        gum style --foreground 75 "Applying $PREPROCESSING_METHOD preprocessing..." >&2
+        local preprocessed_image
+        preprocessed_image=$(preprocess_image "$input_image" "$PREPROCESSING_METHOD")
         
-        if [[ "$preprocess_method" != "none" ]]; then
-            gum style --foreground 75 "Applying $preprocess_method preprocessing..." >&2
-            local preprocessed_image
-            preprocessed_image=$(preprocess_image "$input_image" "$preprocess_method")
-            
-            if [[ -f "$preprocessed_image" ]]; then
-                final_image="$preprocessed_image"
-                gum style --foreground 82 "✓ Preprocessing completed" >&2
-            else
-                gum style --foreground 196 "⚠ Preprocessing failed, using original image" >&2
-            fi
+        if [[ -f "$preprocessed_image" ]]; then
+            final_image="$preprocessed_image"
+            gum style --foreground 82 "✓ Preprocessing completed" >&2
+        else
+            gum style --foreground 196 "⚠ Preprocessing failed, using original image" >&2
         fi
     fi
     
@@ -510,13 +453,7 @@ show_tui() {
         clear
         gum style --foreground 86 --bold "$SCRIPT_NAME v$VERSION"
         echo ""
-        local preprocess_status
-        if [[ "$PREPROCESSING_ENABLED" == "true" ]]; then
-            preprocess_status="ON"
-        else
-            preprocess_status="OFF"
-        fi
-        gum style --foreground 75 "Switch IP: $SWITCH_IP | Language: $OCR_LANGUAGE | Count: $SCREENSHOT_COUNT | Preprocessing: $preprocess_status"
+        gum style --foreground 75 "Switch IP: $SWITCH_IP | Language: $OCR_LANGUAGE | Count: $SCREENSHOT_COUNT | Preprocessing: $PREPROCESSING_METHOD"
         echo ""
         
         if [[ ! -f "$TEMP_DIR/recent_screenshots.txt" ]] || [[ ! -s "$TEMP_DIR/recent_screenshots.txt" ]]; then
@@ -534,13 +471,48 @@ show_tui() {
                 screenshot_paths+=("$line")
             done < "$TEMP_DIR/remote_paths.txt"
             
-            screenshots+=("🔄 Refresh" "❌ Quit")
+            # Add menu options at the beginning
+            local menu_options=("⚡ Refresh and OCR Most Recent" "🔄 Refresh" "❌ Quit")
+            screenshots=("${menu_options[@]}" "${screenshots[@]}")
             
             gum style --foreground 75 "Select a screenshot to OCR:"
             choice=$(printf '%s\n' "${screenshots[@]}" | gum choose --height 15)
         fi
         
         case "$choice" in
+            "⚡ Refresh and OCR Most Recent")
+                fetch_screenshots
+                if [[ -s "$TEMP_DIR/remote_paths.txt" ]]; then
+                    # Get the most recent screenshot (first in list)
+                    local latest_remote_path
+                    latest_remote_path=$(head -1 "$TEMP_DIR/remote_paths.txt")
+                    
+                    # Download and process it
+                    local downloaded_file
+                    downloaded_file=$(download_screenshot "$latest_remote_path")
+                    
+                    if [[ -n "$downloaded_file" ]] && [[ -f "$downloaded_file" ]]; then
+                        # Crop workflow
+                        local final_file
+                        final_file=$(crop_screenshot "$downloaded_file")
+                        
+                        if [[ -n "$final_file" ]] && [[ -f "$final_file" ]]; then
+                            perform_ocr "$final_file"
+                        else
+                            gum style --foreground 196 "✗ Failed to process screenshot"
+                        fi
+                        
+                        echo ""
+                        gum style --foreground 75 "Press Enter to continue..."
+                        read -r
+                    else
+                        gum style --foreground 196 "✗ Failed to download latest screenshot"
+                        echo ""
+                        gum style --foreground 75 "Press Enter to continue..."
+                        read -r
+                    fi
+                fi
+                ;;
             "🔄 Refresh"|"Refresh")
                 fetch_screenshots
                 ;;
@@ -627,10 +599,10 @@ main() {
     
     gum style --foreground 82 "✓ Connected to Switch FTP server"
     
-    if [[ "$PREPROCESSING_ENABLED" == "true" ]]; then
-        gum style --foreground 75 "🔧 Image preprocessing enabled for enhanced OCR"
-    else
+    if [[ "$PREPROCESSING_METHOD" == "none" ]]; then
         gum style --foreground 246 "⚠ Image preprocessing disabled"
+    else
+        gum style --foreground 75 "🔧 Using $PREPROCESSING_METHOD preprocessing for enhanced OCR"
     fi
     
     fetch_screenshots

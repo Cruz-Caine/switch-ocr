@@ -284,7 +284,7 @@ crop_screenshot() {
                 feh "$input_file" &
                 local viewer_pid=$!
             elif command -v eog >/dev/null 2>&1; then
-                eog "$input_file" &
+                eog -f "$input_file" &
                 local viewer_pid=$!
             elif command -v xviewer >/dev/null 2>&1; then
                 xviewer "$input_file" &
