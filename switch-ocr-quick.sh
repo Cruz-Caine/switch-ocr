@@ -77,8 +77,8 @@ check_dependencies() {
     command -v magick >/dev/null 2>&1 || missing_deps+=("imagemagick (magick command)")
     
     # Check for image viewer (needed for crop functionality)
-    if ! command -v feh >/dev/null 2>&1 && ! command -v eog >/dev/null 2>&1 && ! command -v xviewer >/dev/null 2>&1; then
-        missing_deps+=("feh, eog, or xviewer (image viewer)")
+    if ! command -v eog >/dev/null 2>&1 && ! command -v feh >/dev/null 2>&1 && ! command -v xviewer >/dev/null 2>&1; then
+        missing_deps+=("eog, feh, or xviewer (image viewer)")
     fi
     
     # Check clipboard tool based on platform
@@ -249,22 +249,22 @@ crop_screenshot() {
     echo "" >&2
     
     # Open the image in background viewer
-    if command -v feh >/dev/null 2>&1; then
-        feh "$input_file" &
-        local viewer_pid=$!
-    elif command -v eog >/dev/null 2>&1; then
+    if command -v eog >/dev/null 2>&1; then
         eog -f "$input_file" &
+        local viewer_pid=$!
+    elif command -v feh >/dev/null 2>&1; then
+        feh "$input_file" &
         local viewer_pid=$!
     elif command -v xviewer >/dev/null 2>&1; then
         xviewer "$input_file" &
         local viewer_pid=$!
     else
-        gum style --foreground 196 "No image viewer found (feh, eog, or xviewer needed)" >&2
+        gum style --foreground 196 "No image viewer found (eog, feh, or xviewer needed)" >&2
         echo "$input_file"
         return 0
     fi
     
-    sleep 1.5  # Give viewer time to open
+    sleep 2  # Give viewer time to open
     
     # Use flameshot to crop from screen
     if flameshot gui --path "$cropped_file" 2>/dev/null; then
