@@ -11,7 +11,32 @@ A collection of TUI tools for performing OCR on Nintendo Switch screenshots via 
 - 📋 **Clipboard Integration**: Automatic copying of OCR results
 - 🎯 **TUI Interface**: Beautiful terminal interface with gum
 
+## Quick Start
+
+### Master Menu Script
+Use `switch-ocr-menu.sh` to easily choose which script to run:
+
+```bash
+./switch-ocr-menu.sh    # Shows interactive menu with all available scripts
+```
+
+The menu presents all scripts with descriptions and lets you select the best one for your needs. The Enhanced script is recommended and highlighted as the default choice.
+
 ## Available Scripts
+
+### 0. `switch-ocr-menu.sh` - Master Menu (Recommended)
+Interactive menu to choose and launch any of the OCR scripts.
+
+**Features:**
+- Beautiful TUI interface showing all available scripts
+- Script descriptions and recommendations
+- Info panel explaining each script's features
+- Enhanced script as default/recommended option
+
+**Usage:**
+```bash
+./switch-ocr-menu.sh    # Launch interactive menu
+```
 
 ### 1. `switch-ocr.sh` - Basic OCR
 The original script with full screenshot downloads for reliable operation.
@@ -120,6 +145,32 @@ brew install gum tesseract lftp flameshot imagemagick feh
 
 ### Setup
 
+#### Easy Installation (Recommended)
+
+1. **Clone or download the scripts**
+2. **Install dependencies** (see above)
+3. **Run the installer:**
+   ```bash
+   ./install.sh
+   ```
+4. **Set up Nintendo Switch FTP server** (ftpd homebrew app)
+
+**💡 Pro Tip:** While the scripts can auto-detect your Switch's IP address, this feature is unreliable and can be slow. For best results, check your Switch's network settings (System Settings → Internet) to get the IP address and use the `-i` option:
+
+```bash
+switch-ocr -i 192.168.1.XXX    # Replace XXX with your Switch's actual IP
+```
+
+After installation, you can use these convenient commands:
+- `switch-ocr` - Master menu (recommended)
+- `switch-ocr-enhanced` - Advanced features
+- `switch-ocr-quick` - Rapid workflow
+- `switch-ocr-fast-crop` - Fast + crop
+- `switch-ocr-fast` - Speed optimized
+- `switch-ocr-basic` - Original reliable
+
+#### Manual Setup
+
 1. **Clone or download the scripts**
 2. **Make executable:**
    ```bash
@@ -208,10 +259,11 @@ Crop-enabled scripts use this workflow:
 
 ### Common Issues
 
-**"No screenshots found"**
+**"No screenshots found"** or **"Cannot connect to Switch"**
 - Ensure Switch FTP server is running (ftpd homebrew)
 - Check network connectivity
-- Verify Switch IP detection
+- **Manual IP is recommended:** Check your Switch's network settings (System Settings → Internet) and use `-i IP_ADDRESS`
+- Auto-detection is unreliable and slow - manual IP specification works much better
 
 **"OCR failed"**
 - Check if tesseract language data is installed
@@ -240,15 +292,34 @@ Crop-enabled scripts use this workflow:
 - Use crop functionality for better region selection
 - Verify correct language selection
 
+## Installation & Removal
+
+### Easy Installation
+```bash
+./install.sh                   # Install to ~/.local/bin
+./install.sh -d /usr/local/bin # Install system-wide (requires sudo)
+```
+
+### Uninstallation
+```bash
+./uninstall.sh                 # Remove with confirmation
+./uninstall.sh -f              # Force remove without confirmation
+```
+
+The installer creates convenient symlinks so you can run commands like `switch-ocr` from anywhere.
+
 ## File Structure
 
 ```
 switch-ocr/
-├── switch-ocr.sh              # Basic OCR script
-├── switch-ocr-fast.sh         # Speed optimized version
-├── switch-ocr-fast-crop.sh    # Fast + crop functionality
-├── switch-ocr-enhanced.sh     # Advanced with preprocessing
+├── install.sh                 # Easy installer script
+├── uninstall.sh               # Clean uninstaller script
+├── switch-ocr-menu.sh         # Master menu script (recommended entry point)
+├── switch-ocr-enhanced.sh     # Advanced with preprocessing (default choice)
 ├── switch-ocr-quick.sh        # Rapid workflow script
+├── switch-ocr-fast-crop.sh    # Fast + crop functionality
+├── switch-ocr-fast.sh         # Speed optimized version
+├── switch-ocr.sh              # Basic OCR script
 └── README.md                  # This documentation
 ```
 
