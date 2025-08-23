@@ -22,7 +22,7 @@ Options:
     -c, --count NUMBER      Number of recent screenshots to show (default: $DEFAULT_COUNT)
     -l, --language LANG     OCR language: eng, jpn, spa (default: $DEFAULT_LANGUAGE)
     -i, --ip ADDRESS        Switch IP address (auto-detected if not provided)
-    -p, --preprocess METHOD Preprocessing method: clean, contrast, none (default: contrast)
+    -p, --preprocess METHOD Preprocessing method: clean, contrast, threshold, adaptive, denoise, morphology, unsharp, level, despeckle, edge, none (default: contrast)
     -h, --help              Show this help message
     -v, --version           Show version information
 
@@ -40,7 +40,14 @@ Crop Features:
 Preprocessing Features:
     🔧 Clean: Basic enhancement with grayscale and sharpening
     🔧 Contrast: High contrast with sigmoidal adjustment (default)
-    🔧 Automatic image optimization for better OCR
+    🔧 Threshold: Black and white threshold for high contrast text
+    🔧 Adaptive: Adaptive threshold for varying lighting conditions
+    🔧 Denoise: Noise reduction with enhancement
+    🔧 Morphology: Morphological operations to clean up text
+    🔧 Unsharp: Unsharp mask for better text definition
+    🔧 Level: Level adjustment for better contrast
+    🔧 Despeckle: Remove speckles and noise
+    🔧 Edge: Edge enhancement for text clarity
 
 Supported Languages:
     eng - English
@@ -50,8 +57,11 @@ Supported Languages:
 Examples:
     $0                          # Use defaults (contrast preprocessing)
     $0 -p clean                 # Use clean preprocessing
+    $0 -p threshold             # Use threshold preprocessing for high contrast text
+    $0 -p adaptive              # Use adaptive threshold for varying lighting
+    $0 -p denoise               # Use noise reduction preprocessing
     $0 -p none                  # Disable preprocessing
-    $0 -c 5 -l eng -p clean     # Show 5 screenshots, English OCR, clean preprocessing
+    $0 -c 5 -l eng -p unsharp   # Show 5 screenshots, English OCR, unsharp preprocessing
     $0 --ip 192.168.1.100       # Use specific Switch IP
 EOF
 }
@@ -81,8 +91,8 @@ parse_args() {
                 ;;
             -p|--preprocess)
                 PREPROCESSING_METHOD="$2"
-                if [[ ! "$PREPROCESSING_METHOD" =~ ^(clean|contrast|none)$ ]]; then
-                    echo "Error: Preprocessing method must be one of: clean, contrast, none"
+                if [[ ! "$PREPROCESSING_METHOD" =~ ^(clean|contrast|threshold|adaptive|denoise|morphology|unsharp|level|despeckle|edge|none)$ ]]; then
+                    echo "Error: Preprocessing method must be one of: clean, contrast, threshold, adaptive, denoise, morphology, unsharp, level, despeckle, edge, none"
                     exit 1
                 fi
                 shift 2
@@ -368,6 +378,76 @@ preprocess_image() {
                 -normalize \
                 -sigmoidal-contrast 10,50% \
                 -sharpen 0x1 \
+                "$output_file" 2>/dev/null
+            ;;
+        "threshold")
+            # Black and white threshold for high contrast text
+            magick "$input_file" \
+                -colorspace Gray \
+                -normalize \
+                -threshold 50% \
+                "$output_file" 2>/dev/null
+            ;;
+        "adaptive")
+            # Adaptive threshold for varying lighting conditions
+            magick "$input_file" \
+                -colorspace Gray \
+                -adaptive-threshold 15x15+10% \
+                "$output_file" 2>/dev/null
+            ;;
+        "denoise")
+            # Noise reduction with slight sharpening
+            magick "$input_file" \
+                -colorspace Gray \
+                -normalize \
+                -noise-reduction \
+                -enhance \
+                -sharpen 0x1 \
+                "$output_file" 2>/dev/null
+            ;;
+        "morphology")
+            # Morphological operations to clean up text
+            magick "$input_file" \
+                -colorspace Gray \
+                -normalize \
+                -morphology Close Rectangle:1x1 \
+                -sharpen 0x1 \
+                "$output_file" 2>/dev/null
+            ;;
+        "unsharp")
+            # Unsharp mask for better text definition
+            magick "$input_file" \
+                -colorspace Gray \
+                -normalize \
+                -unsharp 0x1+1.0+0.05 \
+                "$output_file" 2>/dev/null
+            ;;
+        "level")
+            # Level adjustment for better contrast
+            magick "$input_file" \
+                -colorspace Gray \
+                -normalize \
+                -level 10%,90% \
+                -sharpen 0x1 \
+                "$output_file" 2>/dev/null
+            ;;
+        "despeckle")
+            # Remove speckles and noise
+            magick "$input_file" \
+                -colorspace Gray \
+                -normalize \
+                -despeckle \
+                -enhance \
+                "$output_file" 2>/dev/null
+            ;;
+        "edge")
+            # Edge enhancement for text clarity
+            magick "$input_file" \
+                -colorspace Gray \
+                -normalize \
+                -edge 1 \
+                -negate \
+                -threshold 80% \
                 "$output_file" 2>/dev/null
             ;;
         *)

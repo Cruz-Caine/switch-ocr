@@ -100,6 +100,14 @@ The most feature-rich script with preprocessing and all capabilities.
 **Preprocessing Options:**
 - **clean**: Basic enhancement with grayscale and sharpening
 - **contrast**: High contrast with sigmoidal adjustment (default)
+- **threshold**: Black and white threshold for high contrast text
+- **adaptive**: Adaptive threshold for varying lighting conditions
+- **denoise**: Noise reduction with enhancement
+- **morphology**: Morphological operations to clean up text
+- **unsharp**: Unsharp mask for better text definition
+- **level**: Level adjustment for better contrast
+- **despeckle**: Remove speckles and noise
+- **edge**: Edge enhancement for text clarity
 - **none**: Disable preprocessing
 
 ### 5. `switch-ocr-quick.sh` - Rapid Workflow
@@ -140,7 +148,7 @@ brew install gum tesseract lftp flameshot imagemagick feh
 - `lftp` - FTP client for Switch communication
 - `flameshot` - Screenshot and crop tool (enhanced/crop scripts)
 - `imagemagick` - Image preprocessing (enhanced script)
-- `feh`/`eog`/`xviewer` - Image viewer (crop scripts)
+- `eog`/`feh`/`xviewer` - Image viewer (crop scripts, eog preferred)
 - `xclip`/`wl-copy` - Clipboard management
 
 ### Setup
@@ -195,7 +203,7 @@ All scripts support these common options:
 
 The enhanced script (`switch-ocr-enhanced.sh`) includes additional options:
 
-- `-p, --preprocess METHOD` - Preprocessing method: clean, contrast, none (default: contrast)
+- `-p, --preprocess METHOD` - Preprocessing method: clean, contrast, threshold, adaptive, denoise, morphology, unsharp, level, despeckle, edge, none (default: contrast)
 
 ### Workflow Examples
 
@@ -212,6 +220,9 @@ The enhanced script (`switch-ocr-enhanced.sh`) includes additional options:
 **Advanced preprocessing:**
 ```bash
 ./switch-ocr-enhanced.sh -p contrast -l eng  # Contrast enhancement + English
+./switch-ocr-enhanced.sh -p threshold        # High contrast black/white threshold
+./switch-ocr-enhanced.sh -p adaptive         # Adaptive threshold for varying lighting
+./switch-ocr-enhanced.sh -p denoise          # Noise reduction for pixelated screenshots
 ```
 
 **Rapid successive OCR:**
@@ -241,16 +252,24 @@ The enhanced script (`switch-ocr-enhanced.sh`) includes additional options:
 
 ### Image Preprocessing
 
-The enhanced script offers three preprocessing methods:
+The enhanced script offers multiple preprocessing methods optimized for different OCR scenarios:
 
-1. **Clean**: `magick image -colorspace Gray -normalize -sharpen 0x1`
-2. **Contrast**: `magick image -colorspace Gray -normalize -sigmoidal-contrast 10,50% -sharpen 0x1`
-3. **None**: No preprocessing applied
+1. **Clean**: Basic enhancement with grayscale and sharpening
+2. **Contrast**: High contrast with sigmoidal adjustment (default) 
+3. **Threshold**: Black and white threshold for high contrast text
+4. **Adaptive**: Adaptive threshold for varying lighting conditions
+5. **Denoise**: Noise reduction with enhancement for pixelated screenshots
+6. **Morphology**: Morphological operations to clean up text artifacts
+7. **Unsharp**: Unsharp mask for better text definition
+8. **Level**: Level adjustment for better overall contrast
+9. **Despeckle**: Remove speckles and noise while preserving text
+10. **Edge**: Edge enhancement for text clarity
+11. **None**: No preprocessing applied
 
 ### Crop Functionality
 
 Crop-enabled scripts use this workflow:
-1. Open downloaded screenshot in image viewer (feh/eog/xviewer)
+1. Open downloaded screenshot in image viewer (eog preferred, feh/xviewer as fallbacks)
 2. Launch flameshot for region selection
 3. Save cropped region or cancel to use full image
 4. Proceed with OCR on selected area
@@ -276,7 +295,7 @@ Crop-enabled scripts use this workflow:
 - Try manual IP specification with `-i` option
 
 **Crop functionality not working**
-- Install required image viewer (feh/eog/xviewer)
+- Install required image viewer (eog preferred, feh/xviewer as alternatives)
 - Ensure flameshot is properly installed
 - Check display/X11 environment
 
