@@ -251,8 +251,12 @@ fetch_screenshots() {
 
 download_screenshot() {
     local remote_path="$1"
-    local local_file="$TEMP_DIR/selected_screenshot.jpg"
+    local timestamp=$(date +%s%N)
+    local local_file="$TEMP_DIR/selected_screenshot_${timestamp}.jpg"
     local ftp_url="ftp://cruz:password@${SWITCH_IP}:5000"
+    
+    # Clean up any old downloaded files first
+    rm -f "$TEMP_DIR"/selected_screenshot*.jpg 2>/dev/null
     
     gum spin --title "Downloading screenshot..." -- lftp -c "
         open $ftp_url
@@ -571,6 +575,7 @@ show_tui() {
 
 cleanup() {
     # Clean up all temporary files
+    rm -f "$TEMP_DIR"/selected_screenshot*.jpg 2>/dev/null
     rm -f "$TEMP_DIR"/cropped_screenshot*.png 2>/dev/null
     rm -f "$TEMP_DIR"/preprocessed_*.png 2>/dev/null
     rm -f "$TEMP_DIR"/ocr_result.txt 2>/dev/null
