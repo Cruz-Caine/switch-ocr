@@ -524,10 +524,16 @@ show_tui() {
                 ;;
             *)
                 # Find the remote path for the selected screenshot
+                # Need to adjust index since menu options were prepended to screenshots array
                 local selected_remote_path=""
+                local menu_option_count=3  # Number of menu options prepended
                 for i in "${!screenshots[@]}"; do
                     if [[ "${screenshots[$i]}" == "$choice" ]]; then
-                        selected_remote_path="${screenshot_paths[$i]}"
+                        # Adjust index to account for prepended menu options
+                        local path_index=$((i - menu_option_count))
+                        if [[ $path_index -ge 0 ]]; then
+                            selected_remote_path="${screenshot_paths[$path_index]}"
+                        fi
                         break
                     fi
                 done
